@@ -11,7 +11,7 @@ OUT = "data.json"
 UA = {"User-Agent": "macro-dashboard/1.0"}
 
 
-def get(url, tries=2, timeout=20):
+def get(url, tries=3, timeout=25):
     err = None
     host = url.split("/")[2]
     for i in range(tries):
@@ -24,7 +24,7 @@ def get(url, tries=2, timeout=20):
         except Exception as e:  # URL(키 포함 가능)을 출력하지 않도록 유형만 기록
             err = e
             print(f"  요청 실패 {host}: {type(e).__name__} {getattr(e, 'code', '')}", flush=True)
-            time.sleep(2)
+            time.sleep(5 * (i + 1))
     code = getattr(err, "code", "")
     raise RuntimeError(f"{type(err).__name__} {code}".strip())
 
