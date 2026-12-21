@@ -97,14 +97,30 @@ def ecos_item(key, stat, must):
     raise RuntimeError(f"ECOS 항목 없음({must}); 목록: " + ", ".join(r["ITEM_NAME"] for r in rows[:15]))
 
 
-def ecos(key, stat, must, cycle="D"):
-    code = ecos_item(key, stat, must)
+def ecos(key, stat, must, cycle="D", item_code=None):
+    code = item_code or ecos_item(key, stat, must)
     s, e = START.strftime("%Y%m%d"), TODAY.strftime("%Y%m%d")
     j = json.loads(get(f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/1000/{stat}/{cycle}/{s}/{e}/{code}"))
     if "StatisticSearch" not in j:
         raise RuntimeError("ECOS 조회 실패: " + str(j.get("RESULT", {}).get("CODE", "")))
     return [[f"{r['TIME'][:4]}-{r['TIME'][4:6]}-{r['TIME'][6:8]}", float(r["DATA_VALUE"])]
             for r in j["StatisticSearch"]["row"] if r.get("DATA_VALUE") not in (None, "")]
+
+
+def ecos_usdkrw(key, ecb_latest=None):
+    """한국은행 ECOS 731Y003 원/달러 서울 외환시장 종가(15:30)."""
+    try:
+        pts = ecos(key, "731Y003", "종가", item_code="0000003")
+    except Exception:
+        pts = ecos(key, "731Y003", "종가")
+    if not pts:
+        raise RuntimeError("ECOS 원/달러 종가 데이터 없음")
+    if ecb_latest:
+        d_ecos = dt.date.fromisoformat(pts[-1][0])
+        d_ecb = dt.date.fromisoformat(ecb_latest)
+        if (d_ecb - d_ecos).days > 2:
+            raise RuntimeError(f"ECOS 원/달러 지연({pts[-1][0]} < ECB {ecb_latest})")
+    return pts
 
 
 def main():
@@ -152,8 +168,18 @@ def main():
             return pts
         return run
 
+    key = os.environ.get("ECOS_API_KEY", "").strip()
     ecb = "ECB 기준환율(Frankfurter API)"
-    put("usdkrw", "달러/원", "원", ecb, from_rates(lambda r: r["KRW"]))
+    ecb_latest = max(R.keys()) if R else None
+    usdkrw_fn = (
+        first_ok(
+            ("한국은행 ECOS 731Y003 (서울 외환시장 15:30 종가)", lambda: ecos_usdkrw(key, ecb_latest)),
+            (ecb, from_rates(lambda r: r["KRW"])),
+        )
+        if key
+        else from_rates(lambda r: r["KRW"])
+    )
+    put("usdkrw", "달러/원", "원", ecb, usdkrw_fn)
     put("usdmxn", "달러/페소", "MXN", ecb, from_rates(lambda r: r["MXN"]))
     put("mxnkrw", "페소/원", "원", ecb + ", USD 환율로 교차 계산", from_rates(lambda r: r["KRW"] / r["MXN"]))
     put("usdcny", "달러/위안", "CNY", ecb, from_rates(lambda r: r["CNY"]))
@@ -172,7 +198,6 @@ def main():
     put("usbase", "미국 기준금리(상단)", "%", "연방기금금리 목표 상단",
         first_ok(("뉴욕연은 EFFR 목표금리 상단", nyfed_target), ("FRED DFEDTARU(목표 상단)", lambda: fred("DFEDTARU"))))
 
-    key = os.environ.get("ECOS_API_KEY", "").strip()
     if key:
         put("kr2y", "한국 국채 2년", "%", "한국은행 ECOS 817Y002", lambda: ecos(key, "817Y002", "국고채(2년)"))
         put("kr3y", "한국 국채 3년", "%", "한국은행 ECOS 817Y002", lambda: ecos(key, "817Y002", "국고채(3년)"))

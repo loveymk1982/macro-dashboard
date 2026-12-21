@@ -13,20 +13,21 @@
 | `config.json` | 사업계획 환율(`plan`), 주간 특이사항(`notes`, 시장·일정), 자동차 부품산업 시사점(`implications`) | **매주 수정** |
 | `data.json` | 자동 수집 결과(시계열). 직접 수정하지 않습니다. | 자동 |
 | `scripts/collect.py` | 데이터 수집 스크립트(표준 라이브러리만 사용) | 출처 변경 때만 |
-| `.github/workflows/update.yml` | 매일 한국시간 08:00(UTC 23:00) 자동 실행 설정 | 거의 없음 |
+| `.github/workflows/update.yml` | 일 3회 자동 실행 설정 (매일 KST 08:00, 평일 17:30·화~토 00:30) | 거의 없음 |
 
 ## 화면 표시 기준
 - 카드의 ▲▼ 변동값: **직전 자료(전일·직전 영업일) 대비**(환율 %, 금리 %p)
 - "최근 한달 최고·최저": 자료 기준일로부터 최근 30일 구간의 값(날짜 병기)
 - 자동 시사점(수동 문장이 없을 때만 표시)은 한 달 전 대비 변화를 사용
 
-## 자동으로 되는 것 (매일 오전 8시경)
-GitHub Actions가 `scripts/collect.py`를 실행해 `data.json`을 갱신하고 커밋합니다. 스케줄은 수 분~수십 분 늦을 수 있습니다. 수동 실행은 Actions 탭 → update-data → Run workflow입니다.
+## 자동으로 되는 것 (일 3회: KST 00:30 · 08:00 · 17:30)
+GitHub Actions가 `scripts/collect.py`를 실행해 `data.json`을 갱신하고 커밋합니다. (평일 17:30 서울 외환시장 15:30 종가 반영, 화~토 00:30 ECB 기준환율 발표 직후 반영, 매일 08:00 미국·한국 확정치 반영) 스케줄은 수 분~수십 분 늦을 수 있습니다. 수동 실행은 Actions 탭 → update-data → Run workflow입니다.
 
 ## 데이터 출처
 | 지표 | 출처 | 비고 |
 |---|---|---|
-| 환율(USD/KRW, MXN, CNY, INR, EUR 및 원화 교차환율) | ECB 기준환율(Frankfurter API) | 서울 종가와 소폭 차이. 교차환율은 USD 환율로 계산 |
+| 달러/원 (USD/KRW) | 한국은행 ECOS `731Y003` (서울 외환시장 15:30 종가) | 장애·지연 시 ECB 기준환율(Frankfurter) 자동 폴백 |
+| 기타 환율(MXN, CNY, INR, EUR 및 원화 교차환율) | ECB 기준환율(Frankfurter API) | 서울 종가와 소폭 차이. 교차환율은 USD 환율로 계산 |
 | 달러인덱스 | ECB 환율에 DXY 공식 산식 적용 | ICE 공식 지수 아님 |
 | 미국 국채 2·10년 | 미 재무부 일별 국채수익률 | FRED는 GitHub 서버에서 시간 초과 → 대체로만 사용 |
 | 미국 기준금리(상단) | 뉴욕연은 API(EFFR 목표금리) | |

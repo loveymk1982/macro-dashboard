@@ -1,7 +1,9 @@
 name: update-data
 on:
   schedule:
-    - cron: "0 23 * * *"   # 매일 UTC 23:00(전날) = 한국시간 08:00 (지연될 수 있음)
+    - cron: "30 15 * * 1-5" # UTC 월~금 15:30 = KST 화~토 00:30 (ECB 기준환율 발표 직후)
+    - cron: "0 23 * * *"    # 매일 UTC 23:00 = KST 08:00 (미 재무부·연준·한국은행 확정치)
+    - cron: "30 8 * * 1-5"  # UTC 월~금 08:30 = KST 월~금 17:30 (서울 외환시장 15:30 종가 반영)
   workflow_dispatch:       # 수동 실행 버튼
 permissions:
   contents: write

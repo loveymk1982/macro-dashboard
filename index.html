@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>주요 경제지표 동향</title>
-<meta property="og:title" content="주요 경제지표 동향(주간)"><meta property="og:description" content="환율·금리·유가 대시보드(오전8시갱신)">
+<meta property="og:title" content="주요 경제지표 동향(주간)"><meta property="og:description" content="환율·금리·유가 대시보드(일3회 자동갱신)">
 <style>
 :root{--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mu:#64748b;--ln:#e2e8f0;--ac:#0b3d91;--wn:#fef3c7;--lb:#374151;--ft:#94a3b8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mu:#94a3b8;--ln:#334155;--ac:#93c5fd;--wn:#422006;--lb:#cbd5e1;--ft:#64748b}}
@@ -23,7 +23,7 @@ footer{font-size:11.5px;color:var(--mu);padding:4px 2px 20px}
 <div class="hd"><h1>주요 경제지표 동향 (주간)</h1><button id="rf" type="button">↻ 새로고침</button></div>
 <div class="meta" id="meta">데이터 불러오는 중…</div>
 <div id="app"></div>
-<footer>모든 그래프는 최근 1년 기준입니다. 데이터는 매일 한국시간 오전 8시경 자동 갱신되며, 각 카드 아래에 출처와 자료 기준일을 표시합니다. 변동값(▲▼)은 직전 자료(전일·직전 영업일) 대비이며, 환율은 %, 금리는 %p입니다. 최고·최저는 기준일로부터 최근 한 달 구간의 값입니다. 핀치로 확대·축소할 수 있습니다.</footer>
+<footer>모든 그래프는 최근 1년 기준입니다. 데이터는 매일 오전 8시 및 평일 오후 5시 30분·새벽 0시 30분경(KST) 자동 갱신되며, 각 카드 아래에 출처와 자료 기준일을 표시합니다. 변동값(▲▼)은 직전 자료(전일·직전 영업일) 대비이며, 환율은 %, 금리는 %p입니다. 최고·최저는 기준일로부터 최근 한 달 구간의 값입니다. 핀치로 확대·축소할 수 있습니다.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
