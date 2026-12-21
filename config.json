@@ -1,10 +1,7 @@
 {
   "plan": {"usdkrw": 1350, "mxnkrw": 74.2, "cnykrw": 202.8, "inrkrw": 14.2, "eurkrw": 1566},
-  "notes": [
-    "연준 25bp 인상·내년 추가인상 시사. 원/달러 1,325원 보합 <a href='https://kbthink.com/investment/fx/daily/261210.html' target='_blank'>[KB]</a>"
-  ],
-  "implications": [
-    "금리 상승·원화 강세 지속, 수출 부품사 채산성·금융비용 부담 <a href='https://kbthink.com/investment/fx/daily/261210.html' target='_blank'>[KB]</a>"
-  ],
+  "notes": [],
+  "implications": [],
+  "rate_news": {},
   "company": []
 }

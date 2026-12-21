@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """매일 실행되어 data.json 을 갱신합니다. 표준 라이브러리만 사용합니다."""
-import os, io, csv, json, time, datetime as dt
+import os, io, csv, json, time, html as html_lib, datetime as dt
 import urllib.request, urllib.error, urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -129,22 +129,28 @@ RATE_NEWS_QUERIES = {
     "kr": '"한국 국고채 금리" OR "국고채 10년물" OR "한국은행 기준금리" when:7d',
     "gap": '"한미 금리차" OR "원달러 환율 금리" when:7d',
 }
+WEEKLY_NEWS_QUERIES = {
+    "macro": '"원달러 환율" OR "달러 환율" OR "연준 금리" OR "한국은행 기준금리" when:4d',
+    "auto": '"자동차 부품" OR "현대차 환율" OR "자동차 수출 환율" OR "수출 기업 환율" when:4d',
+}
 TRUSTED_MEDIA = (
     "연합뉴스", "연합인포맥스", "한국경제", "매일경제", "서울경제",
     "머니투데이", "이데일리", "조선비즈", "파이낸셜뉴스", "아시아경제", "뉴스1", "뉴시스",
 )
+GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
 
 
-def fetch_rate_news_one(query):
-    """무료 Google News KR RSS에서 신뢰 매체 우선 최신 기사 1건 추출."""
+def fetch_news_candidates(query, limit=4):
+    """무료 Google News KR RSS에서 신뢰 매체 우선 최신 기사 후보 추출."""
     q = urllib.parse.quote(query)
     url = f"https://news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"
     xml_text = get(url, tries=2, timeout=15)
     root = ET.fromstring(xml_text)
-    cands = []
-    for item in root.findall(".//item")[:12]:
+    cands, seen = [], set()
+    for item in root.findall(".//item")[:16]:
         raw_title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
+        pub_date = (item.findtext("pubDate") or "").strip()
         src_el = item.find("source")
         source = (src_el.text or "").strip() if src_el is not None else ""
         if " - " in raw_title:
@@ -152,25 +158,147 @@ def fetch_rate_news_one(query):
             raw_title = head.strip()
             if not source:
                 source = tail.strip()
-        if not raw_title or not link.startswith("http"):
+        if not raw_title or not link.startswith("http") or raw_title in seen:
             continue
+        seen.add(raw_title)
         trusted = any(m in source for m in TRUSTED_MEDIA)
-        cands.append((0 if trusted else 1, raw_title, source or "뉴스", link))
+        cands.append((0 if trusted else 1, raw_title[:80], (source or "뉴스")[:20], link, pub_date[:16]))
+    cands.sort(key=lambda x: x[0])
+    return [{"title": t, "source": s, "url": u, "pub": p} for _, t, s, u, p in cands[:limit]]
+
+
+def fetch_rate_news_one(query):
+    """신뢰 매체 우선 최신 기사 1건 추출."""
+    cands = fetch_news_candidates(query, limit=1)
     if not cands:
         return None
-    cands.sort(key=lambda x: x[0])
-    _, title, source, link = cands[0]
-    return {"title": title[:72], "source": source[:20], "url": link}
+    c = cands[0]
+    return {"title": c["title"][:72], "source": c["source"], "url": c["url"]}
 
 
-def collect_rate_news(cfg_rate_news, prev_rate_news):
-    """config.json 수동 입력 우선, 비어 있는 섹션만 Google News RSS로 자동 보완."""
+def _link_html(text, source, url):
+    t = html_lib.escape((text or "").strip())
+    s = html_lib.escape((source or "뉴스").strip())
+    u = html_lib.escape((url or "").strip(), quote=True)
+    return f"{t} <a href='{u}' target='_blank' rel='noopener noreferrer'>[{s}]</a>" if u else t
+
+
+def _metrics_summary(series, plan):
+    lines = []
+    labels = [
+        ("usdkrw", "달러/원", "원", False), ("mxnkrw", "페소/원", "원", False),
+        ("cnykrw", "위안/원", "원", False), ("inrkrw", "루피/원", "원", False),
+        ("eurkrw", "유로/원", "원", False), ("usdeur", "달러/유로", "EUR", False),
+        ("dxy", "달러인덱스", "pt", False), ("us2y", "미국 2년물", "%", True),
+        ("us10y", "미국 10년물", "%", True), ("usbase", "미국 기준금리", "%", True),
+        ("kr2y", "한국 2년물", "%", True), ("kr10y", "한국 10년물", "%", True),
+        ("krbase", "한국 기준금리", "%", True),
+    ]
+    for k, name, unit, is_rate in labels:
+        pts = (series.get(k) or {}).get("points") or []
+        if not pts:
+            continue
+        d_cur, cur = pts[-1]
+        prev = pts[-2][1] if len(pts) >= 2 else cur
+        wk = pts[-6][1] if len(pts) >= 6 else pts[0][1]
+        if is_rate:
+            dc = f"{(cur - prev) * 100:+.0f}bp"
+            dw = f"1주 {(cur - wk) * 100:+.0f}bp"
+        else:
+            dc = f"{(cur / prev - 1) * 100:+.2f}%" if prev else "0%"
+            dw = f"1주 {(cur / wk - 1) * 100:+.2f}%" if wk else "0%"
+        p_txt = ""
+        if plan and plan.get(k) is not None:
+            pv = plan[k]
+            p_txt = f", 27년 사업계획 {pv} 대비 {cur - pv:+.2f}"
+        lines.append(f"- {name}({d_cur}): {cur}{unit} (직전대비 {dc}, {dw}{p_txt})")
+    if series.get("us10y") and series.get("kr10y"):
+        u10 = series["us10y"]["points"][-1][1]
+        k10 = series["kr10y"]["points"][-1][1]
+        lines.append(f"- 미−한 10년 금리차: {u10 - k10:+.2f}%p")
+    return "\n".join(lines)
+
+
+def _call_gemini_json(api_key, prompt):
+    payload = json.dumps({
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
+    }).encode("utf-8")
+    last_err = None
+    for model in GEMINI_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json", **UA}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=35) as r:
+                body = json.loads(r.read().decode("utf-8"))
+            txt = body["candidates"][0]["content"]["parts"][0]["text"]
+            return json.loads(txt)
+        except Exception as e:
+            last_err = e
+            print(f"  [Gemini:{model}] 실패 → 다음 모델 시도: {type(e).__name__} {getattr(e, 'code', '')}", flush=True)
+    raise RuntimeError(f"Gemini 호출 실패: {last_err}")
+
+
+def generate_weekly_ai_brief(api_key, series, plan, pool):
+    """그래프 최신 수치 + 최근 금~월 뉴스 후보로 특이사항 1줄·시사점 1줄·금리 3섹션 1줄 JSON 생성."""
+    news_lines = [f"[{i}] ({c['group']}) {c['title']} | {c['source']} | {c['pub']}" for i, c in enumerate(pool)]
+    prompt = (
+        f"오늘 날짜(KST): {TODAY.isoformat()} ({['월','화','수','목','금','토','일'][TODAY.weekday()]}요일)\n"
+        "역할: 자동차 부품회사 경영진·임직원용 '주요 경제지표 동향' 대시보드 주간 편집자.\n\n"
+        "[최신 그래프 수치]\n"
+        f"{_metrics_summary(series, plan)}\n\n"
+        "[수집된 최신 뉴스 후보 (번호로만 선택)]\n"
+        + "\n".join(news_lines) + "\n\n"
+        "[작성 규칙]\n"
+        "1. 최우선 원칙: 반드시 위 [최신 그래프 수치]의 실제 값·방향·27년 사업계획 대비 차이와 모순 없이 매칭되는 뉴스를 골라 요약한다.\n"
+        "   (그래프와 직접 연결되는 뉴스가 약할 때는 월요일 직전 금·토·일~당일 월요일의 핵심 매크로 특이사항을 반영한다.)\n"
+        "2. 분량 엄수: 모든 문장은 공백 포함 35~52자 이내의 간결한 한국어 1문장(명사형 종결, 기사 원문 문장 그대로 복사 금지, 투자 권유 금지).\n"
+        "3. URL은 직접 쓰지 말고 반드시 위 후보 목록의 정수 인덱스(0~" + str(len(pool) - 1) + ")만 선택한다.\n"
+        "4. 아래 JSON 스키마로만 응답한다:\n"
+        '{"note_text":"특이사항 1문장(매크로·환율·금리)","note_idx":0,'
+        '"imp_text":"자동차 부품산업 시사점 1문장(환율·사업계획·금융비용 관점)","imp_idx":0,'
+        '"rate_us_text":"미국 국채금리 그래프와 연결된 핵심 1문장","rate_us_idx":0,'
+        '"rate_kr_text":"한국 국채금리 그래프와 연결된 핵심 1문장","rate_kr_idx":0,'
+        '"rate_gap_text":"미-한 금리차·환율 그래프와 연결된 핵심 1문장","rate_gap_idx":0}'
+    )
+    res = _call_gemini_json(api_key, prompt)
+
+    def pick(idx_key, text_key, fallback_group):
+        idx = res.get(idx_key)
+        if not isinstance(idx, int) or not (0 <= idx < len(pool)):
+            idx = next((i for i, c in enumerate(pool) if c["group"] == fallback_group), 0)
+        cand = pool[idx]
+        text = str(res.get(text_key) or cand["title"]).strip().replace("\n", " ")[:68]
+        return text, cand["source"], cand["url"]
+
+    nt, ns, nu = pick("note_idx", "note_text", "macro")
+    it, isrc, iu = pick("imp_idx", "imp_text", "auto")
+    ut, usrc, uu = pick("rate_us_idx", "rate_us_text", "us")
+    kt, ksrc, ku = pick("rate_kr_idx", "rate_kr_text", "kr")
+    gt, gsrc, gu = pick("rate_gap_idx", "rate_gap_text", "gap")
+    return {
+        "notes": [_link_html(nt, ns, nu)],
+        "implications": [_link_html(it, isrc, iu)],
+        "rate_news": {
+            "us": {"title": ut, "source": usrc, "url": uu},
+            "kr": {"title": kt, "source": ksrc, "url": ku},
+            "gap": {"title": gt, "source": gsrc, "url": gu},
+        },
+    }
+
+
+def collect_rate_news(cfg_rate_news, prev_rate_news, ai_rate_news=None):
+    """수동 config 우선 → 주간 AI 요약 → 무료 Google News RSS → 이전값 순 폴백."""
     out = {}
     manual = cfg_rate_news if isinstance(cfg_rate_news, dict) else {}
+    ai = ai_rate_news if isinstance(ai_rate_news, dict) else {}
     prev = prev_rate_news if isinstance(prev_rate_news, dict) else {}
     for k, q in RATE_NEWS_QUERIES.items():
         if manual.get(k):
             out[k] = manual[k]
+            continue
+        if ai.get(k):
+            out[k] = ai[k]
             continue
         try:
             got = fetch_rate_news_one(q)
@@ -185,14 +313,14 @@ def collect_rate_news(cfg_rate_news, prev_rate_news):
 
 
 def main():
-    prev, prev_rate_news = {}, {}
+    prev, prev_doc = {}, {}
     if os.path.exists(OUT):
         try:
             prev_doc = json.load(open(OUT, encoding="utf-8"))
             prev = prev_doc.get("series", {})
-            prev_rate_news = prev_doc.get("rate_news", {})
         except Exception:
-            prev, prev_rate_news = {}, {}
+            prev, prev_doc = {}, {}
+    prev_rate_news = prev_doc.get("rate_news", {})
     series, errors = {}, []
     try:
         cfg = json.load(open("config.json", encoding="utf-8"))
@@ -273,10 +401,69 @@ def main():
             if k in prev:
                 series[k] = dict(prev[k], stale=True)
 
-    rate_news = collect_rate_news(cfg.get("rate_news"), prev_rate_news)
-    out = {"generated_at": NOW.isoformat(timespec="minutes"), "plan": cfg.get("plan", {}),
-           "notes": cfg.get("notes", []), "implications": cfg.get("implications", []),
-           "rate_news": rate_news, "errors": errors, "series": series}
+    # 매주 월요일 08:00(또는 최초 1회 / 수동 refresh_weekly) 주간 특이사항·시사점·금리 뉴스 자동 생성
+    iso_week = f"{TODAY.isocalendar().year}-W{TODAY.isocalendar().week:02d}"
+    force_brief = os.environ.get("FORCE_WEEKLY_BRIEF", "").strip().lower() in ("1", "true", "yes")
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    auto_notes = prev_doc.get("auto_notes") or []
+    auto_imp = prev_doc.get("auto_implications") or []
+    auto_week = prev_doc.get("auto_brief_week") or ""
+    auto_src = prev_doc.get("auto_brief_source") or ""
+    ai_rate_news = None
+
+    need_weekly = (
+        force_brief
+        or (not auto_notes)
+        or (TODAY.weekday() == 0 and auto_week != iso_week)
+        or (bool(gemini_key) and auto_src != "gemini")
+    )
+    if need_weekly:
+        pool = []
+        for grp, q in list(WEEKLY_NEWS_QUERIES.items()) + list(RATE_NEWS_QUERIES.items()):
+            try:
+                for c in fetch_news_candidates(q, limit=4):
+                    pool.append({"group": grp, **c})
+            except Exception as e:
+                print(f"  [weekly_rss:{grp}] 조회 생략: {e}", flush=True)
+        if gemini_key and pool:
+            try:
+                print(f"[weekly_ai] Gemini 주간 브리핑 생성 시작 ({iso_week}, 후보 {len(pool)}건)", flush=True)
+                ai = generate_weekly_ai_brief(gemini_key, series, cfg.get("plan", {}), pool)
+                auto_notes = ai["notes"]
+                auto_imp = ai["implications"]
+                ai_rate_news = ai["rate_news"]
+                auto_week = iso_week
+                auto_src = "gemini"
+                print("[weekly_ai] 주간 브리핑 생성 완료", flush=True)
+            except Exception as e:
+                print(f"  [weekly_ai] Gemini 실패 → RSS 폴백: {e}", flush=True)
+        # GEMINI_API_KEY 미설정 또는 호출 실패 시에도 빈 화면 없이 RSS 1건 자동 폴백
+        if not auto_notes and pool:
+            m = next((c for c in pool if c["group"] == "macro"), pool[0])
+            auto_notes = [_link_html(m["title"][:58], m["source"], m["url"])]
+            auto_week = iso_week
+            auto_src = "rss"
+        if not auto_imp and pool:
+            a = next((c for c in pool if c["group"] == "auto"), None)
+            if a:
+                auto_imp = [_link_html(a["title"][:58], a["source"], a["url"])]
+
+    rate_news = collect_rate_news(cfg.get("rate_news"), prev_rate_news, ai_rate_news=ai_rate_news)
+    final_notes = cfg.get("notes") if cfg.get("notes") else auto_notes
+    final_imp = cfg.get("implications") if cfg.get("implications") else auto_imp
+    out = {
+        "generated_at": NOW.isoformat(timespec="minutes"),
+        "plan": cfg.get("plan", {}),
+        "notes": final_notes,
+        "implications": final_imp,
+        "auto_notes": auto_notes,
+        "auto_implications": auto_imp,
+        "auto_brief_week": auto_week,
+        "auto_brief_source": auto_src,
+        "rate_news": rate_news,
+        "errors": errors,
+        "series": series,
+    }
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"수집 완료: 시리즈 {len(series)}개, 오류 {len(errors)}건")

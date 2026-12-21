@@ -5,6 +5,11 @@ on:
     - cron: "0 23 * * *"    # 매일 UTC 23:00 = KST 08:00 (미 재무부·연준·한국은행 확정치)
     - cron: "30 8 * * 1-5"  # UTC 월~금 08:30 = KST 월~금 17:30 (서울 외환시장 15:30 종가 반영)
   workflow_dispatch:       # 수동 실행 버튼
+    inputs:
+      refresh_weekly:
+        description: "주간 특이사항·시사점·금리 뉴스 즉시 재생성 (Gemini)"
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -20,6 +25,8 @@ jobs:
         run: python scripts/collect.py
         env:
           ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FORCE_WEEKLY_BRIEF: ${{ inputs.refresh_weekly || false }}
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"
