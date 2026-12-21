@@ -1,17 +1,18 @@
-<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
+<!DOCTYPE html><html lang="ko" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>주요 경제지표 동향</title>
 <meta property="og:title" content="주요 경제지표 동향(주간)"><meta property="og:description" content="환율·금리·유가 대시보드(일3회 자동갱신)">
 <style>
-:root{--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mu:#64748b;--ln:#e2e8f0;--ac:#0b3d91;--wn:#fef3c7;--lb:#374151;--ft:#94a3b8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mu:#64748b;--ln:#e2e8f0;--ac:#1e3a8a;--wn:#fef3c7;--lb:#374151;--ft:#94a3b8;--krw:#1e3a8a;--usd:#0f766e;--dxy:#64748b;--plan:#e11d48;--y2:#0284c7;--y10:#1e3a8a;--gap:#0f766e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mu:#94a3b8;--ln:#334155;--ac:#93c5fd;--wn:#422006;--lb:#cbd5e1;--ft:#64748b}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 -apple-system,"Noto Sans KR","Malgun Gothic",sans-serif}
 main{max-width:760px;margin:0 auto;padding:8px}
 h1{font-size:19px;margin:6px 0 2px;color:var(--ac)}.meta{font-size:12px;color:var(--mu);margin-bottom:10px}
 .card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:10px 8px;margin-bottom:10px}
 .card h2{font-size:15px;margin:0 0 6px}.card ul{margin:0;padding-left:18px}.card li{margin:2px 0;font-size:14px;line-height:1.25}.card li a{font-size:.66em;white-space:nowrap;margin-left:1px}.card li:first-child{margin-top:2px}.card li:last-child{margin-bottom:2px}
-.lb{color:var(--lb);font-size:13px;font-weight:600}.kpi{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:6px}.kpi b{font-size:17px}
+.lb{color:var(--lb);font-size:13px;font-weight:700}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}.kpi{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:6px}.kpi b{font-size:17px;color:var(--tx)}
 .up{color:#dc2626}.dn{color:#2563eb}.mu{color:var(--mu);font-size:12px}.warn{background:var(--wn);border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:10px}
+.ibox{margin-top:6px;background:var(--bg);border:1px solid var(--ln);border-left:3px solid var(--ac);border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.28;color:var(--lb)}.ibox .ir{margin:1px 0}.ibox .inw{margin-top:4px;padding-top:4px;border-top:1px dashed #cbd5e1;color:var(--tx)}.ibox .tg{display:inline-block;font-size:10.5px;font-weight:700;padding:0 4px;border-radius:3px;margin-right:4px}.ibox .tg1{background:#e0e7ff;color:#1e3a8a}.ibox .tg2{background:#ccfbf1;color:#0f766e}.ibox .tg3{background:#fef3c7;color:#b45309}.ibox a{color:#1d4ed8;text-decoration:none;font-weight:700;margin-left:3px;white-space:nowrap}
 .cv{position:relative;height:230px}
 table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}th,td{border:1px solid var(--ln);padding:5px 6px;text-align:center}th{background:var(--bg)}
 .src{font-size:9.5px;line-height:1.3;color:var(--ft);margin-top:6px}
@@ -27,16 +28,16 @@ footer{font-size:11.5px;color:var(--mu);padding:4px 2px 20px}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-const B="#2563eb",L="#ea580c",O="#6b7280",G="#16a34a",BAR="#cbd5e1";
+const KRW="#1e3a8a",USD="#0f766e",O="#64748b",Y2="#0284c7",BASE="#475569",PLAN="#e11d48",BAR="#cbd5e1";
 const CH=[
-{t:"달러/원 · 달러인덱스(DXY)",s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:L,tc:1},{k:"dxy",n:"DXY 산식(우)",a:"y1",c:O}],p:["usdkrw","y"]},
-{t:"달러/페소 · 페소/원",s:[{k:"usdmxn",n:"달러/페소(좌)",a:"y",c:G,tc:1},{k:"mxnkrw",n:"페소/원(우)",a:"y1",c:L,tc:1}],p:["mxnkrw","y1"]},
-{t:"달러/위안 · 위안/원",s:[{k:"usdcny",n:"달러/위안(좌)",a:"y",c:G,tc:1},{k:"cnykrw",n:"위안/원(우)",a:"y1",c:L,tc:1}],p:["cnykrw","y1"]},
-{t:"달러/루피 · 루피/원",s:[{k:"usdinr",n:"달러/루피(좌)",a:"y",c:G,tc:1},{k:"inrkrw",n:"루피/원(우)",a:"y1",c:L,tc:1}],p:["inrkrw","y1"]},
-{t:"달러/유로 · 유로/원",s:[{k:"usdeur",n:"달러/유로(좌)",a:"y",c:G,tc:1},{k:"eurkrw",n:"유로/원(우)",a:"y1",c:L,tc:1}],p:["eurkrw","y1"]},
-{t:"미국 국채금리 (%)",pp:1,s:[{k:"us_sp",n:"10-2년 금리차(좌)",a:"y",c:BAR,bar:1},{k:"usbase",n:"기준금리(상단)",a:"y1",c:"#374151",step:1},{k:"us2y",n:"2년물",a:"y1",c:B},{k:"us10y",n:"10년물",a:"y1",c:L}]},
-{t:"한국 국채금리 (%)",pp:1,s:[{k:"kr_sp",n:"10-2년 금리차(좌)",a:"y",c:BAR,bar:1},{k:"krbase",n:"기준금리",a:"y1",c:"#374151",step:1},{k:"kr2y",n:"2년물",a:"y1",c:B},{k:"kr10y",n:"10년물",a:"y1",c:L}]},
-{t:"미−한 10년 금리차 · 달러/원",pp:1,tbl:1,x:["usbase","us2y","us10y","krbase","kr2y","kr10y"],s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:L,tc:1},{k:"gap",n:"미10-한10 금리차(우, %p)",a:"y1",c:G}],p:["usdkrw","y"]},
+{t:"달러/원 · 달러인덱스(DXY)",s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:KRW,tc:1},{k:"dxy",n:"DXY 산식(우)",a:"y1",c:O}],p:["usdkrw","y"]},
+{t:"달러/페소 · 페소/원",s:[{k:"usdmxn",n:"달러/페소(좌)",a:"y",c:USD,tc:1},{k:"mxnkrw",n:"페소/원(우)",a:"y1",c:KRW,tc:1}],p:["mxnkrw","y1"]},
+{t:"달러/위안 · 위안/원",s:[{k:"usdcny",n:"달러/위안(좌)",a:"y",c:USD,tc:1},{k:"cnykrw",n:"위안/원(우)",a:"y1",c:KRW,tc:1}],p:["cnykrw","y1"]},
+{t:"달러/루피 · 루피/원",s:[{k:"usdinr",n:"달러/루피(좌)",a:"y",c:USD,tc:1},{k:"inrkrw",n:"루피/원(우)",a:"y1",c:KRW,tc:1}],p:["inrkrw","y1"]},
+{t:"달러/유로 · 유로/원",s:[{k:"usdeur",n:"달러/유로(좌)",a:"y",c:USD,tc:1},{k:"eurkrw",n:"유로/원(우)",a:"y1",c:KRW,tc:1}],p:["eurkrw","y1"]},
+{t:"미국 국채금리 (%)",pp:1,info:"us",s:[{k:"us_sp",n:"10-2년 금리차(좌)",a:"y",c:BAR,bar:1},{k:"usbase",n:"기준금리(상단)",a:"y1",c:BASE,step:1},{k:"us2y",n:"2년물",a:"y1",c:Y2,tc:1},{k:"us10y",n:"10년물",a:"y1",c:KRW,tc:1}]},
+{t:"한국 국채금리 (%)",pp:1,info:"kr",s:[{k:"kr_sp",n:"10-2년 금리차(좌)",a:"y",c:BAR,bar:1},{k:"krbase",n:"기준금리",a:"y1",c:BASE,step:1},{k:"kr2y",n:"2년물",a:"y1",c:Y2,tc:1},{k:"kr10y",n:"10년물",a:"y1",c:KRW,tc:1}]},
+{t:"미−한 10년 금리차 · 달러/원",pp:1,tbl:1,info:"gap",x:["usbase","us2y","us10y","krbase","kr2y","kr10y"],s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:KRW,tc:1},{k:"gap",n:"미10-한10 금리차(우, %p)",a:"y1",c:USD,tc:1}],p:["usdkrw","y"]},
 {t:"유가·운임 확인 링크",s:[],links:1,only:1}
 ];
 const P={},M={};let D=null,CHS=[],LAST=0;
@@ -56,6 +57,28 @@ function insights(){const o=[],u=chg("usdkrw"),g=last("gap");
 const fr=v=>v.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:3});
 const md=s=>{const a=s.split("-");return (+a[1])+"/"+(+a[2])};
 function prevp(k){const a=P[k]||[];return a[a.length-2]||a[a.length-1]}
+const esc=s=>String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+function rateBox(key){
+ let meaning="",cur="",ac=KRW;
+ if(key==="us"){
+  const y2=last("us2y"),y10=last("us10y"),sp=last("us_sp");
+  meaning="2년물은 연준 정책금리 기대, 10년물은 경기·물가 전망과 글로벌 조달금리 기준";
+  if(y2&&y10&&sp){const sv=sp[1];cur=`10−2년 금리차 <b>${sv>=0?"+":""}${fr(sv)}%p(${sv>=0?"정상 우상향":"장단기 역전"})</b> · 10년물 ${fr(y10[1])}%`}
+ }else if(key==="kr"){
+  const y2=last("kr2y"),y10=last("kr10y"),sp=last("kr_sp"),bs=last("krbase");
+  meaning="국내 회사채·은행 대출 조달금리의 기준선(상승 시 기업 금융비용 부담 확대)";
+  if(y2&&y10&&sp){const sv=sp[1],bd=bs?` · 기준대비 10년물 ${y10[1]-bs[1]>=0?"+":""}${fr(y10[1]-bs[1])}%p`:"";cur=`10−2년 금리차 <b>${sv>=0?"+":""}${fr(sv)}%p(${sv>=0?"정상 우상향":"장단기 역전"})</b>${bd}`}
+ }else if(key==="gap"){
+  ac=USD;const g=last("gap");
+  meaning="미국 금리가 한국보다 높을수록 달러 선호가 커져 원/달러 상승(원화 약세) 압력";
+  if(g){cur=g[1]>0?`미국이 한국보다 <b>+${fr(g[1])}%p</b> 높음(원화 약세 압력 요인)`:`한국이 미국보다 <b>+${fr(-g[1])}%p</b> 높음`}
+ }else return "";
+ const rn=(D.rate_news||{})[key];
+ let nh="";
+ if(typeof rn==="string"&&rn.trim())nh=`<div class="inw"><span class="tg tg3">관련 뉴스</span>${rn}</div>`;
+ else if(rn&&rn.title&&rn.url)nh=`<div class="inw"><span class="tg tg3">관련 뉴스</span>${esc(rn.title)}<a href="${esc(rn.url)}" target="_blank" rel="noopener noreferrer">[${esc(rn.source||"뉴스")} ↗]</a></div>`;
+ return `<div class="ibox" style="border-left-color:${ac}"><div class="ir"><span class="tg tg1">의미</span>${meaning}</div>${cur?`<div class="ir"><span class="tg tg2">현재</span>${cur}</div>`:""}${nh}</div>`;
+}
 function mmh(k,r){const a=P[k]||[];if(!a.length)return"";const t=dn(a[a.length-1][0])-30;let hi=null,lo=null;for(const p of a){if(dn(p[0])>=t){if(!hi||p[1]>hi[1])hi=p;if(!lo||p[1]<lo[1])lo=p}}
  return hi?`<br><span class="mu">최근 한달 최고 ${(r?fr:f)(hi[1])}(${md(hi[0])}) · 최저 ${(r?fr:f)(lo[1])}(${md(lo[0])})</span>`:""}
 function build(){
@@ -78,8 +101,8 @@ function build(){
   if(c.only){el.innerHTML=`<h2>${c.t}</h2><div class="mu">라이선스 문제로 그래프 대신 원본 사이트로 연결합니다. 누르면 새 창에서 열립니다.</div>`+lkh;app.appendChild(el);return}
   if(!ok.length){el.innerHTML=`<h2>${c.t}</h2><div class="mu">데이터를 아직 받지 못했습니다. 아래 링크에서 확인하세요.</div>`+lkh;app.appendChild(el);return}
   let kp="";
-  ok.filter(s=>!s.bar).forEach(s=>{const l=last(s.k),b=prevp(s.k),d=c.pp&&s.k!=="usdkrw"?l[1]-b[1]:(l[1]/b[1]-1)*100,pp=c.pp&&s.k!=="usdkrw",cs=s.tc?` style="color:${s.c}"`:"",eurRef=s.k==="usdeur"&&l[1]?`<br><span class="mu" style="font-weight:700">참고: 유로/달러(EUR/USD) ${f(1/l[1],4)}</span>`:"";
-   kp+=`<div><span class="lb"${cs}>${s.n}</span><br><b${cs}>${(pp?fr:f)(l[1])}</b> ${Math.abs(d)<0.005?'<span class="mu">– 보합</span>':`<span class="${d>0?"up":"dn"}">${d>0?"▲":"▼"}${f(Math.abs(d),2)}${pp?"%p":"%"}</span>`} <span class="mu">(${ds(l[0])}, 직전 ${ds(b[0])} 대비)</span>${s.step?"":mmh(s.k,pp)}${eurRef}</div>`});
+  ok.filter(s=>!s.bar).forEach(s=>{const l=last(s.k),b=prevp(s.k),d=c.pp&&s.k!=="usdkrw"?l[1]-b[1]:(l[1]/b[1]-1)*100,pp=c.pp&&s.k!=="usdkrw",cs=s.tc?` style="color:${s.c}"`:"",dot=`<span class="dot" style="background:${s.c}"></span>`,eurRef=s.k==="usdeur"&&l[1]?`<br><span class="mu" style="font-weight:700">참고: 유로/달러(EUR/USD) ${f(1/l[1],4)}</span>`:"";
+   kp+=`<div><span class="lb"${cs}>${dot}${s.n}</span><br><b>${(pp?fr:f)(l[1])}</b> ${Math.abs(d)<0.005?'<span class="mu">– 보합</span>':`<span class="${d>0?"up":"dn"}">${d>0?"▲":"▼"}${f(Math.abs(d),2)}${pp?"%p":"%"}</span>`} <span class="mu">(${ds(l[0])}, 직전 ${ds(b[0])} 대비)</span>${s.step?"":mmh(s.k,pp)}${eurRef}</div>`});
   if(c.p&&D.plan&&D.plan[c.p[0]]!=null)kp+=`<div><span class="lb">27년 사업계획 ${f(D.plan[c.p[0]])}</span></div>`;
   let tb="";
   if(c.tbl){const row=(n,a,b,d)=>{const x=last(a),y=last(b),z=last(d);return x&&y&&z?`<tr><td>${n}</td><td>${fr(x[1])}<br><span class="mu">${ds(x[0])}</span></td><td>${fr(y[1])}<br><span class="mu">${ds(y[0])}</span></td><td>${fr(z[1])}<br><span class="mu">${ds(z[0])}</span></td></tr>`:""};
@@ -88,11 +111,12 @@ function build(){
   const xs=(c.x||[]).filter(k=>last(k)),raw=[...ok.map(s=>s.k),...xs].map(k=>M[k]&&M[k].source).filter(Boolean),cross=raw.some(x=>x.includes(", USD 환율로 교차 계산")),srcs=[...new Set(raw.map(x=>x.replace(", USD 환율로 교차 계산","")))].join(" · ")+(cross?" · 원화 환율은 USD 환율로 교차 계산":"");
   const asof=[...ok.map(s=>s.k),...xs].map(k=>{const l=last(k);return l?ds(l[0]):null}).filter(Boolean);
   const stale=ok.some(s=>M[s.k]&&M[s.k].stale);
-  el.innerHTML=`<h2>${c.t}</h2><div class="kpi">${kp}</div><div class="cv"><canvas></canvas></div>${tb}<div class="src">출처: ${srcs||"-"}<br>자료 기준일: ${[...new Set(asof)].join(", ")} · 마지막 수집: ${gen}${stale?" · ⚠ 갱신 지연(이전 값)":""}</div>`+lkh;
+  const ib=c.info?rateBox(c.info):"";
+  el.innerHTML=`<h2>${c.t}</h2><div class="kpi">${kp}</div><div class="cv"><canvas></canvas></div>${tb}${ib}<div class="src">출처: ${srcs||"-"}<br>자료 기준일: ${[...new Set(asof)].join(", ")} · 마지막 수집: ${gen}${stale?" · ⚠ 갱신 지연(이전 값)":""}</div>`+lkh;
   app.appendChild(el);
   const anchor=Math.max(...ok.map(s=>dn(last(s.k)[0]))),mn=anchor-365,mx0=anchor,mx=mx0+(mx0-mn)/19;
   const sets=ok.map(s=>({type:s.bar?"bar":"line",label:s.n,data:P[s.k].filter(p=>dn(p[0])>=mn).map(p=>({x:dn(p[0]),y:p[1]})),yAxisID:s.a,borderColor:s.c,backgroundColor:s.c,borderWidth:s.bar?0:(s.step?1.2:1.8),pointStyle:s.bar?"rect":"circle",pointHoverRadius:3,k:s.k,pointRadius:0,stepped:s.step?"before":false,borderDash:s.step?[4,3]:[],order:s.bar?2:1,barThickness:s.bar?2:undefined}));
-  if(c.p&&D.plan&&D.plan[c.p[0]]!=null)sets.push({type:"line",label:"27년 사업계획 "+f(D.plan[c.p[0]]),data:[{x:mn,y:D.plan[c.p[0]]},{x:mx,y:D.plan[c.p[0]]}],yAxisID:c.p[1],borderColor:"#dc2626",borderDash:[6,4],borderWidth:1.4,pointRadius:0,pointHoverRadius:0,pointStyle:"circle",plan:1});
+  if(c.p&&D.plan&&D.plan[c.p[0]]!=null)sets.push({type:"line",label:"27년 사업계획 "+f(D.plan[c.p[0]]),data:[{x:mn,y:D.plan[c.p[0]]},{x:mx,y:D.plan[c.p[0]]}],yAxisID:c.p[1],borderColor:PLAN,borderDash:[6,4],borderWidth:1.4,pointRadius:0,pointHoverRadius:0,pointStyle:"circle",plan:1});
   const css=getComputedStyle(document.documentElement),tx=css.getPropertyValue("--mu").trim(),gl=css.getPropertyValue("--ln").trim();
   CHS.push(new Chart(el.querySelector("canvas"),{data:{datasets:sets},options:{responsive:true,maintainAspectRatio:false,animation:false,layout:{padding:{top:4,right:2}},interaction:{mode:"nearest",intersect:false,axis:"x"},
    plugins:{legend:{labels:{generateLabels:ch=>Chart.defaults.plugins.legend.labels.generateLabels(ch).map(l=>({...l,pointStyle:l.pointStyle==="circle"?"line":l.pointStyle})),usePointStyle:true,boxWidth:22,boxHeight:6,color:tx,font:{size:10}}},tooltip:{callbacks:{title:t=>{const d=new Date(t[0].parsed.x*864e5);return d.getUTCFullYear()+"."+pad(d.getUTCMonth()+1)+"."+pad(d.getUTCDate())},label:i=>i.dataset.label+": "+((c.pp&&i.dataset.k!=="usdkrw")?fr(i.parsed.y):f(i.parsed.y))},filter:i=>!i.dataset.plan}},
@@ -100,7 +124,7 @@ function build(){
  });
 }
 function load(){const b=document.getElementById("rf");b.disabled=true;b.textContent="불러오는 중…";
- return Promise.all([fetch("data.json?v="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("config.json?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([j,c])=>{if(c){if(Array.isArray(c.notes))j.notes=c.notes;if(Array.isArray(c.implications))j.implications=c.implications;if(Array.isArray(c.company))j.company=c.company;if(c.plan)j.plan=c.plan}D=j;build();LAST=Date.now()}).catch(()=>{if(!D){document.getElementById("meta").textContent="";document.getElementById("app").innerHTML='<div class="card"><h2>데이터 준비 중</h2><div class="mu">데이터를 불러오지 못했습니다. 잠시 후 새로고침을 눌러 주세요.</div></div>'}else document.getElementById("meta").innerHTML+="<br>⚠ 새로고침 실패(이전 화면 유지)"}).then(()=>{b.disabled=false;b.textContent="↻ 새로고침"})}
+ return Promise.all([fetch("data.json?v="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("config.json?v="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([j,c])=>{if(c){if(Array.isArray(c.notes))j.notes=c.notes;if(Array.isArray(c.implications))j.implications=c.implications;if(Array.isArray(c.company))j.company=c.company;if(c.plan)j.plan=c.plan;if(c.rate_news&&typeof c.rate_news==="object")j.rate_news={...(j.rate_news||{}),...c.rate_news}}D=j;build();LAST=Date.now()}).catch(()=>{if(!D){document.getElementById("meta").textContent="";document.getElementById("app").innerHTML='<div class="card"><h2>데이터 준비 중</h2><div class="mu">데이터를 불러오지 못했습니다. 잠시 후 새로고침을 눌러 주세요.</div></div>'}else document.getElementById("meta").innerHTML+="<br>⚠ 새로고침 실패(이전 화면 유지)"}).then(()=>{b.disabled=false;b.textContent="↻ 새로고침"})}
 document.getElementById("rf").addEventListener("click",load);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-LAST>30*60*1000)load()});
 load();

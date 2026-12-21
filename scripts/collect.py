@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """매일 실행되어 data.json 을 갱신합니다. 표준 라이브러리만 사용합니다."""
 import os, io, csv, json, time, datetime as dt
-import urllib.request, urllib.error
+import urllib.request, urllib.error, urllib.parse
+import xml.etree.ElementTree as ET
 
 KST = dt.timezone(dt.timedelta(hours=9))
 NOW = dt.datetime.now(KST)
@@ -123,13 +124,75 @@ def ecos_usdkrw(key, ecb_latest=None):
     return pts
 
 
+RATE_NEWS_QUERIES = {
+    "us": '"미국 국채금리" OR "미 국채 10년물" OR "연준 금리" when:7d',
+    "kr": '"한국 국고채 금리" OR "국고채 10년물" OR "한국은행 기준금리" when:7d',
+    "gap": '"한미 금리차" OR "원달러 환율 금리" when:7d',
+}
+TRUSTED_MEDIA = (
+    "연합뉴스", "연합인포맥스", "한국경제", "매일경제", "서울경제",
+    "머니투데이", "이데일리", "조선비즈", "파이낸셜뉴스", "아시아경제", "뉴스1", "뉴시스",
+)
+
+
+def fetch_rate_news_one(query):
+    """무료 Google News KR RSS에서 신뢰 매체 우선 최신 기사 1건 추출."""
+    q = urllib.parse.quote(query)
+    url = f"https://news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"
+    xml_text = get(url, tries=2, timeout=15)
+    root = ET.fromstring(xml_text)
+    cands = []
+    for item in root.findall(".//item")[:12]:
+        raw_title = (item.findtext("title") or "").strip()
+        link = (item.findtext("link") or "").strip()
+        src_el = item.find("source")
+        source = (src_el.text or "").strip() if src_el is not None else ""
+        if " - " in raw_title:
+            head, tail = raw_title.rsplit(" - ", 1)
+            raw_title = head.strip()
+            if not source:
+                source = tail.strip()
+        if not raw_title or not link.startswith("http"):
+            continue
+        trusted = any(m in source for m in TRUSTED_MEDIA)
+        cands.append((0 if trusted else 1, raw_title, source or "뉴스", link))
+    if not cands:
+        return None
+    cands.sort(key=lambda x: x[0])
+    _, title, source, link = cands[0]
+    return {"title": title[:72], "source": source[:20], "url": link}
+
+
+def collect_rate_news(cfg_rate_news, prev_rate_news):
+    """config.json 수동 입력 우선, 비어 있는 섹션만 Google News RSS로 자동 보완."""
+    out = {}
+    manual = cfg_rate_news if isinstance(cfg_rate_news, dict) else {}
+    prev = prev_rate_news if isinstance(prev_rate_news, dict) else {}
+    for k, q in RATE_NEWS_QUERIES.items():
+        if manual.get(k):
+            out[k] = manual[k]
+            continue
+        try:
+            got = fetch_rate_news_one(q)
+            if got:
+                out[k] = got
+                continue
+        except Exception as e:
+            print(f"  [rate_news:{k}] RSS 조회 생략: {e}", flush=True)
+        if prev.get(k):
+            out[k] = prev[k]
+    return out
+
+
 def main():
-    prev = {}
+    prev, prev_rate_news = {}, {}
     if os.path.exists(OUT):
         try:
-            prev = json.load(open(OUT, encoding="utf-8")).get("series", {})
+            prev_doc = json.load(open(OUT, encoding="utf-8"))
+            prev = prev_doc.get("series", {})
+            prev_rate_news = prev_doc.get("rate_news", {})
         except Exception:
-            prev = {}
+            prev, prev_rate_news = {}, {}
     series, errors = {}, []
     try:
         cfg = json.load(open("config.json", encoding="utf-8"))
@@ -210,8 +273,10 @@ def main():
             if k in prev:
                 series[k] = dict(prev[k], stale=True)
 
+    rate_news = collect_rate_news(cfg.get("rate_news"), prev_rate_news)
     out = {"generated_at": NOW.isoformat(timespec="minutes"), "plan": cfg.get("plan", {}),
-           "notes": cfg.get("notes", []), "implications": cfg.get("implications", []), "errors": errors, "series": series}
+           "notes": cfg.get("notes", []), "implications": cfg.get("implications", []),
+           "rate_news": rate_news, "errors": errors, "series": series}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"수집 완료: 시리즈 {len(series)}개, 오류 {len(errors)}건")
