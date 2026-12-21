@@ -131,7 +131,7 @@ RATE_NEWS_QUERIES = {
 }
 WEEKLY_NEWS_QUERIES = {
     "macro": '"원달러 환율" OR "달러 환율" OR "연준 금리" OR "한국은행 기준금리" when:4d',
-    "auto": '"자동차 부품" OR "현대차 환율" OR "자동차 수출 환율" OR "수출 기업 환율" when:4d',
+    "auto": '"자동차 부품" OR "자동차 산업" OR "완성차 수출" OR "현대차 기아" OR "자동차 관세" when:7d',
 }
 TRUSTED_MEDIA = (
     "연합뉴스", "연합인포맥스", "한국경제", "매일경제", "서울경제",
@@ -250,32 +250,48 @@ def generate_weekly_ai_brief(api_key, series, plan, pool):
         "[수집된 최신 뉴스 후보 (번호로만 선택)]\n"
         + "\n".join(news_lines) + "\n\n"
         "[작성 규칙]\n"
-        "1. 최우선 원칙: 반드시 위 [최신 그래프 수치]의 실제 값·방향·27년 사업계획 대비 차이와 모순 없이 매칭되는 뉴스를 골라 요약한다.\n"
-        "   (그래프와 직접 연결되는 뉴스가 약할 때는 월요일 직전 금·토·일~당일 월요일의 핵심 매크로 특이사항을 반영한다.)\n"
-        "2. 분량 엄수: 모든 문장은 공백 포함 35~52자 이내의 간결한 한국어 1문장(명사형 종결, 기사 원문 문장 그대로 복사 금지, 투자 권유 금지).\n"
-        "3. URL은 직접 쓰지 말고 반드시 위 후보 목록의 정수 인덱스(0~" + str(len(pool) - 1) + ")만 선택한다.\n"
-        "4. 아래 JSON 스키마로만 응답한다:\n"
+        "1. note_text(특이사항): 반드시 [최신 그래프 수치]의 실제 값·방향과 모순 없이 매칭되는 (macro) 그룹 기사를 골라 1문장 요약한다.\n"
+        "   (그래프와 직접 연결되는 기사가 약하면 직전 금·토·일~당일 월요일 핵심 거시경제 특이사항 반영)\n"
+        "2. imp_text(자동차 부품산업 시사점): 당사·사업계획 환율 같은 회사 내부 기준은 언급하지 말고, 반드시 (auto) 그룹 뉴스에서\n"
+        "   자동차산업·자동차부품산업 전반의 주요 이슈·시사점·특이사항(수출·관세·전동화·현지화·원가·환율 영향 등)을 1문장으로 정리한다.\n"
+        "   반드시 note_idx와 다른 별도 기사(imp_idx != note_idx)를 선택한다.\n"
+        "3. rate_us_text / rate_kr_text / rate_gap_text: 각각 (us)/(kr)/(gap) 그룹 기사 중 그래프 수치와 가장 잘 맞는 기사를 골라 1문장 요약한다.\n"
+        "4. 문체·분량 엄수: 모든 문장은 공백 포함 35~52자 이내의 간결한 한국어 1문장. '~함/~됨/~미침' 대신 자연스러운 명사형 종결(예: '~하락 마감', '~확대 전망', '~부담 가중'). 기사 원문 복사·투자 권유 금지.\n"
+        "5. URL은 직접 쓰지 말고 반드시 위 후보 목록의 정수 인덱스(0~" + str(len(pool) - 1) + ")만 선택한다.\n"
+        "6. 아래 JSON 스키마로만 응답한다:\n"
         '{"note_text":"특이사항 1문장(매크로·환율·금리)","note_idx":0,'
-        '"imp_text":"자동차 부품산업 시사점 1문장(환율·사업계획·금융비용 관점)","imp_idx":0,'
+        '"imp_text":"자동차·부품산업 주요 시사점·특이사항 1문장(업계 뉴스 기반, 당사 언급 금지)","imp_idx":0,'
         '"rate_us_text":"미국 국채금리 그래프와 연결된 핵심 1문장","rate_us_idx":0,'
         '"rate_kr_text":"한국 국채금리 그래프와 연결된 핵심 1문장","rate_kr_idx":0,'
         '"rate_gap_text":"미-한 금리차·환율 그래프와 연결된 핵심 1문장","rate_gap_idx":0}'
     )
     res = _call_gemini_json(api_key, prompt)
 
-    def pick(idx_key, text_key, fallback_group):
+    def pick(idx_key, text_key, fallback_group, *, require_group=False, exclude_urls=None):
+        excl = exclude_urls or set()
         idx = res.get(idx_key)
-        if not isinstance(idx, int) or not (0 <= idx < len(pool)):
-            idx = next((i for i, c in enumerate(pool) if c["group"] == fallback_group), 0)
-        cand = pool[idx]
-        text = str(res.get(text_key) or cand["title"]).strip().replace("\n", " ")[:68]
+        valid = isinstance(idx, int) and 0 <= idx < len(pool)
+        if valid and require_group and pool[idx]["group"] != fallback_group:
+            valid = False
+        if valid and pool[idx]["url"] in excl:
+            valid = False
+        if not valid:
+            idx = next(
+                (i for i, c in enumerate(pool) if c["group"] == fallback_group and c["url"] not in excl),
+                next((i for i, c in enumerate(pool) if c["url"] not in excl), 0),
+            )
+            cand = pool[idx]
+            text = cand["title"][:62]
+        else:
+            cand = pool[idx]
+            text = str(res.get(text_key) or cand["title"]).strip().replace("\n", " ")[:68]
         return text, cand["source"], cand["url"]
 
-    nt, ns, nu = pick("note_idx", "note_text", "macro")
-    it, isrc, iu = pick("imp_idx", "imp_text", "auto")
-    ut, usrc, uu = pick("rate_us_idx", "rate_us_text", "us")
-    kt, ksrc, ku = pick("rate_kr_idx", "rate_kr_text", "kr")
-    gt, gsrc, gu = pick("rate_gap_idx", "rate_gap_text", "gap")
+    nt, ns, nu = pick("note_idx", "note_text", "macro", require_group=True)
+    it, isrc, iu = pick("imp_idx", "imp_text", "auto", require_group=True, exclude_urls={nu})
+    ut, usrc, uu = pick("rate_us_idx", "rate_us_text", "us", require_group=True)
+    kt, ksrc, ku = pick("rate_kr_idx", "rate_kr_text", "kr", require_group=True)
+    gt, gsrc, gu = pick("rate_gap_idx", "rate_gap_text", "gap", require_group=True)
     return {
         "notes": [_link_html(nt, ns, nu)],
         "implications": [_link_html(it, isrc, iu)],
