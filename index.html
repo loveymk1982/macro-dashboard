@@ -78,7 +78,7 @@ function build(){
   if(c.only){el.innerHTML=`<h2>${c.t}</h2><div class="mu">라이선스 문제로 그래프 대신 원본 사이트로 연결합니다. 누르면 새 창에서 열립니다.</div>`+lkh;app.appendChild(el);return}
   if(!ok.length){el.innerHTML=`<h2>${c.t}</h2><div class="mu">데이터를 아직 받지 못했습니다. 아래 링크에서 확인하세요.</div>`+lkh;app.appendChild(el);return}
   let kp="";
-  ok.filter(s=>!s.bar).forEach(s=>{const l=last(s.k),b=prevp(s.k),d=c.pp&&s.k!=="usdkrw"?l[1]-b[1]:(l[1]/b[1]-1)*100,pp=c.pp&&s.k!=="usdkrw",cs=s.tc?` style="color:${s.c}"`:"",eurRef=s.k==="usdeur"&&l[1]?`<br><span class="mu" style="font-size:10.5px">참고: 유로/달러(EUR/USD) ${f(1/l[1],4)}</span>`:"";
+  ok.filter(s=>!s.bar).forEach(s=>{const l=last(s.k),b=prevp(s.k),d=c.pp&&s.k!=="usdkrw"?l[1]-b[1]:(l[1]/b[1]-1)*100,pp=c.pp&&s.k!=="usdkrw",cs=s.tc?` style="color:${s.c}"`:"",eurRef=s.k==="usdeur"&&l[1]?`<br><span class="mu" style="font-weight:700">참고: 유로/달러(EUR/USD) ${f(1/l[1],4)}</span>`:"";
    kp+=`<div><span class="lb"${cs}>${s.n}</span><br><b${cs}>${(pp?fr:f)(l[1])}</b> ${Math.abs(d)<0.005?'<span class="mu">– 보합</span>':`<span class="${d>0?"up":"dn"}">${d>0?"▲":"▼"}${f(Math.abs(d),2)}${pp?"%p":"%"}</span>`} <span class="mu">(${ds(l[0])}, 직전 ${ds(b[0])} 대비)</span>${s.step?"":mmh(s.k,pp)}${eurRef}</div>`});
   if(c.p&&D.plan&&D.plan[c.p[0]]!=null)kp+=`<div><span class="lb">27년 사업계획 ${f(D.plan[c.p[0]])}</span></div>`;
   let tb="";
