@@ -29,14 +29,14 @@ footer{font-size:11.5px;color:var(--mu);padding:4px 2px 20px}
 <script>
 const B="#2563eb",L="#ea580c",O="#6b7280",G="#16a34a",BAR="#cbd5e1";
 const CH=[
-{t:"달러/원 · 달러인덱스(DXY)",s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:B},{k:"dxy",n:"DXY 산식(우)",a:"y1",c:O}],p:["usdkrw","y"]},
-{t:"달러/페소 · 페소/원",s:[{k:"usdmxn",n:"달러/페소(좌)",a:"y",c:B},{k:"mxnkrw",n:"페소/원(우)",a:"y1",c:L}],p:["mxnkrw","y1"]},
-{t:"달러/위안 · 위안/원",s:[{k:"usdcny",n:"달러/위안(좌)",a:"y",c:B},{k:"cnykrw",n:"위안/원(우)",a:"y1",c:L}],p:["cnykrw","y1"]},
-{t:"달러/루피 · 루피/원",s:[{k:"usdinr",n:"달러/루피(좌)",a:"y",c:B},{k:"inrkrw",n:"루피/원(우)",a:"y1",c:L}],p:["inrkrw","y1"]},
-{t:"달러/유로 · 유로/원",s:[{k:"usdeur",n:"달러/유로(좌)",a:"y",c:B},{k:"eurkrw",n:"유로/원(우)",a:"y1",c:L}],p:["eurkrw","y1"]},
+{t:"달러/원 · 달러인덱스(DXY)",s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:G,tc:1},{k:"dxy",n:"DXY 산식(우)",a:"y1",c:O}],p:["usdkrw","y"]},
+{t:"달러/페소 · 페소/원",s:[{k:"usdmxn",n:"달러/페소(좌)",a:"y",c:G,tc:1},{k:"mxnkrw",n:"페소/원(우)",a:"y1",c:L,tc:1}],p:["mxnkrw","y1"]},
+{t:"달러/위안 · 위안/원",s:[{k:"usdcny",n:"달러/위안(좌)",a:"y",c:G,tc:1},{k:"cnykrw",n:"위안/원(우)",a:"y1",c:L,tc:1}],p:["cnykrw","y1"]},
+{t:"달러/루피 · 루피/원",s:[{k:"usdinr",n:"달러/루피(좌)",a:"y",c:G,tc:1},{k:"inrkrw",n:"루피/원(우)",a:"y1",c:L,tc:1}],p:["inrkrw","y1"]},
+{t:"달러/유로 · 유로/원",s:[{k:"usdeur",n:"달러/유로(좌)",a:"y",c:G,tc:1},{k:"eurkrw",n:"유로/원(우)",a:"y1",c:L,tc:1}],p:["eurkrw","y1"]},
 {t:"미국 국채금리 (%)",pp:1,s:[{k:"us_sp",n:"10-2년 금리차(좌)",a:"y",c:BAR,bar:1},{k:"usbase",n:"기준금리(상단)",a:"y1",c:"#374151",step:1},{k:"us2y",n:"2년물",a:"y1",c:B},{k:"us10y",n:"10년물",a:"y1",c:L}]},
 {t:"한국 국채금리 (%)",pp:1,s:[{k:"kr_sp",n:"10-2년 금리차(좌)",a:"y",c:BAR,bar:1},{k:"krbase",n:"기준금리",a:"y1",c:"#374151",step:1},{k:"kr2y",n:"2년물",a:"y1",c:B},{k:"kr10y",n:"10년물",a:"y1",c:L}]},
-{t:"미−한 10년 금리차 · 달러/원",pp:1,tbl:1,x:["usbase","us2y","us10y","krbase","kr2y","kr10y"],s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:B},{k:"gap",n:"미10-한10 금리차(우, %p)",a:"y1",c:G}],p:["usdkrw","y"]},
+{t:"미−한 10년 금리차 · 달러/원",pp:1,tbl:1,x:["usbase","us2y","us10y","krbase","kr2y","kr10y"],s:[{k:"usdkrw",n:"달러/원(좌)",a:"y",c:G,tc:1},{k:"gap",n:"미10-한10 금리차(우, %p)",a:"y1",c:B}],p:["usdkrw","y"]},
 {t:"유가·운임 확인 링크",s:[],links:1,only:1}
 ];
 const P={},M={};let D=null,CHS=[],LAST=0;
@@ -78,8 +78,8 @@ function build(){
   if(c.only){el.innerHTML=`<h2>${c.t}</h2><div class="mu">라이선스 문제로 그래프 대신 원본 사이트로 연결합니다. 누르면 새 창에서 열립니다.</div>`+lkh;app.appendChild(el);return}
   if(!ok.length){el.innerHTML=`<h2>${c.t}</h2><div class="mu">데이터를 아직 받지 못했습니다. 아래 링크에서 확인하세요.</div>`+lkh;app.appendChild(el);return}
   let kp="";
-  ok.filter(s=>!s.bar).forEach(s=>{const l=last(s.k),b=prevp(s.k),d=c.pp&&s.k!=="usdkrw"?l[1]-b[1]:(l[1]/b[1]-1)*100,pp=c.pp&&s.k!=="usdkrw";
-   kp+=`<div><span class="lb">${s.n}</span><br><b>${(pp?fr:f)(l[1])}</b> ${Math.abs(d)<0.005?'<span class="mu">– 보합</span>':`<span class="${d>0?"up":"dn"}">${d>0?"▲":"▼"}${f(Math.abs(d),2)}${pp?"%p":"%"}</span>`} <span class="mu">(${ds(l[0])}, 직전 ${ds(b[0])} 대비)</span>${s.step?"":mmh(s.k,pp)}</div>`});
+  ok.filter(s=>!s.bar).forEach(s=>{const l=last(s.k),b=prevp(s.k),d=c.pp&&s.k!=="usdkrw"?l[1]-b[1]:(l[1]/b[1]-1)*100,pp=c.pp&&s.k!=="usdkrw",cs=s.tc?` style="color:${s.c}"`:"",eurRef=s.k==="usdeur"&&l[1]?`<br><span class="mu" style="font-size:10.5px">참고: 유로/달러(EUR/USD) ${f(1/l[1],4)}</span>`:"";
+   kp+=`<div><span class="lb"${cs}>${s.n}</span><br><b${cs}>${(pp?fr:f)(l[1])}</b> ${Math.abs(d)<0.005?'<span class="mu">– 보합</span>':`<span class="${d>0?"up":"dn"}">${d>0?"▲":"▼"}${f(Math.abs(d),2)}${pp?"%p":"%"}</span>`} <span class="mu">(${ds(l[0])}, 직전 ${ds(b[0])} 대비)</span>${s.step?"":mmh(s.k,pp)}${eurRef}</div>`});
   if(c.p&&D.plan&&D.plan[c.p[0]]!=null)kp+=`<div><span class="lb">27년 사업계획 ${f(D.plan[c.p[0]])}</span></div>`;
   let tb="";
   if(c.tbl){const row=(n,a,b,d)=>{const x=last(a),y=last(b),z=last(d);return x&&y&&z?`<tr><td>${n}</td><td>${fr(x[1])}<br><span class="mu">${ds(x[0])}</span></td><td>${fr(y[1])}<br><span class="mu">${ds(y[0])}</span></td><td>${fr(z[1])}<br><span class="mu">${ds(z[0])}</span></td></tr>`:""};
