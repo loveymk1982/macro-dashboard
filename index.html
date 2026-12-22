@@ -87,7 +87,7 @@ function build(){
  sub("us10y","us2y","us_sp");sub("kr10y","kr2y","kr_sp");sub("us10y","kr10y","gap");
  M.us_sp=M.gap=M.kr_sp={name:"계산값",source:"국채 수익률로 계산(같은 날짜끼리 차이)",asof:null};
  const gen=D.generated_at.replace("T"," ").slice(0,16);
- const nk=new Date(Date.now()+9*36e5).toISOString().slice(0,16).replace("T"," ");document.getElementById("meta").innerHTML="마지막 수집: "+gen+" (KST)<br>화면 확인: "+nk+" (KST) · 표시 기간: 최근 1년";
+ const nk=new Date(Date.now()+9*36e5).toISOString().slice(0,16).replace("T"," ");document.getElementById("meta").innerHTML="마지막 수집: "+gen+" (KST)<br>화면 확인: "+nk+" (KST) · 표시 기간: 최근 1년<br><span style='font-size:10.5px;color:#475569;font-weight:600'>Copyright © YMK</span>";
  const app=document.getElementById("app");app.innerHTML="";
  if(D.errors&&D.errors.length){const w=document.createElement("div");w.className="warn";w.textContent="⚠ 일부 데이터 수집에 문제가 있어 이전 값이 표시될 수 있습니다: "+D.errors.slice(0,3).join(" / ");app.appendChild(w)}
  const top=document.createElement("div");top.className="card";
