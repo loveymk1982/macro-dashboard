@@ -124,6 +124,20 @@ def ecos_usdkrw(key, ecb_latest=None):
     return pts
 
 
+DIRECT_RSS_FEEDS = (
+    ("연합뉴스", "https://www.yna.co.kr/rss/economy.xml"),
+    ("연합뉴스", "https://www.yna.co.kr/rss/industry.xml"),
+    ("한국경제", "https://www.hankyung.com/feed/economy"),
+    ("한국경제", "https://www.hankyung.com/feed/finance"),
+    ("한국경제", "https://www.hankyung.com/feed/international"),
+)
+GROUP_KEYWORDS = {
+    "macro": ("원/달러", "원·달러", "원달러", "환율", "달러", "연준", "기준금리", "금리", "외환", "물가", "국채"),
+    "auto": ("자동차", "부품", "현대차", "기아", "완성차", "전기차", "하이브리드", "모빌리티", "차부품", "자동차 관세"),
+    "us": ("미 국채", "미국 국채", "연준", "fed", "파월", "미국 금리", "미 금리", "국채금리", "미국", "달러"),
+    "kr": ("국고채", "한국은행", "한은", "금통위", "기준금리", "국내 채권", "채권", "대출금리", "국채"),
+    "gap": ("금리차", "한미", "원/달러", "원·달러", "원달러", "환율", "외환", "스왑", "달러"),
+}
 RATE_NEWS_QUERIES = {
     "us": '"미국 국채금리" OR "미 국채 10년물" OR "연준 금리" when:7d',
     "kr": '"한국 국고채 금리" OR "국고채 10년물" OR "한국은행 기준금리" when:7d',
@@ -138,15 +152,62 @@ TRUSTED_MEDIA = (
     "머니투데이", "이데일리", "조선비즈", "파이낸셜뉴스", "아시아경제", "뉴스1", "뉴시스",
 )
 GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
+_DIRECT_CACHE = None
 
 
-def fetch_news_candidates(query, limit=4):
-    """무료 Google News KR RSS에서 신뢰 매체 우선 최신 기사 후보 추출."""
+def load_direct_rss_articles():
+    """연합뉴스·한국경제 공식 RSS에서 원본 직통 URL 기사 목록을 1회 수집·캐싱."""
+    global _DIRECT_CACHE
+    if _DIRECT_CACHE is not None:
+        return _DIRECT_CACHE
+    items, seen = [], set()
+    for source, url in DIRECT_RSS_FEEDS:
+        try:
+            xml_text = get(url, tries=2, timeout=15)
+            root = ET.fromstring(xml_text)
+            for item in root.findall(".//item")[:40]:
+                title = (item.findtext("title") or "").strip()
+                link = (item.findtext("link") or "").strip()
+                pub = (item.findtext("pubDate") or "").strip()
+                desc = (item.findtext("description") or "").strip()
+                if not title or not link.startswith("http") or link in seen:
+                    continue
+                seen.add(link)
+                items.append({"title": title[:80], "source": source, "url": link, "pub": pub[:16], "blob": f"{title} {desc[:120]}".lower()})
+        except Exception as e:
+            print(f"  [direct_rss:{source}] 조회 생략: {e}", flush=True)
+    _DIRECT_CACHE = items
+    return items
+
+
+def fetch_direct_candidates(group, limit=5):
+    """공식 언론사 직통 RSS 기사 중 해당 주제 키워드 매칭 상위 기사 반환."""
+    kws = GROUP_KEYWORDS.get(group) or ()
+    if not kws:
+        return []
+    scored = []
+    for idx, it in enumerate(load_direct_rss_articles()):
+        t_low = it["title"].lower()
+        hits = sum(2 for k in kws if k.lower() in t_low) + sum(1 for k in kws if k.lower() in it["blob"])
+        if hits > 0:
+            scored.append((-hits, idx, it))
+    scored.sort(key=lambda x: (x[0], x[1]))
+    return [{"title": x[2]["title"], "source": x[2]["source"], "url": x[2]["url"], "pub": x[2]["pub"]} for x in scored[:limit]]
+
+
+def fetch_news_candidates(query, limit=4, group=None):
+    """1순위: 언론사 공식 직통 RSS(원본 URL) → 부족할 때만 2순위: Google News KR RSS 폴백."""
+    direct = fetch_direct_candidates(group, limit=limit) if group else []
+    if len(direct) >= min(2, limit):
+        return direct[:limit]
     q = urllib.parse.quote(query)
     url = f"https://news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"
-    xml_text = get(url, tries=2, timeout=15)
-    root = ET.fromstring(xml_text)
-    cands, seen = [], set()
+    try:
+        xml_text = get(url, tries=2, timeout=15)
+        root = ET.fromstring(xml_text)
+    except Exception:
+        return direct
+    cands, seen = [], {c["title"] for c in direct}
     for item in root.findall(".//item")[:16]:
         raw_title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
@@ -164,12 +225,13 @@ def fetch_news_candidates(query, limit=4):
         trusted = any(m in source for m in TRUSTED_MEDIA)
         cands.append((0 if trusted else 1, raw_title[:80], (source or "뉴스")[:20], link, pub_date[:16]))
     cands.sort(key=lambda x: x[0])
-    return [{"title": t, "source": s, "url": u, "pub": p} for _, t, s, u, p in cands[:limit]]
+    extra = [{"title": t, "source": s, "url": u, "pub": p} for _, t, s, u, p in cands]
+    return (direct + extra)[:limit]
 
 
-def fetch_rate_news_one(query):
-    """신뢰 매체 우선 최신 기사 1건 추출."""
-    cands = fetch_news_candidates(query, limit=1)
+def fetch_rate_news_one(query, group=None):
+    """언론사 직통 RSS 우선 최신 기사 1건 추출."""
+    cands = fetch_news_candidates(query, limit=1, group=group)
     if not cands:
         return None
     c = cands[0]
@@ -317,7 +379,7 @@ def collect_rate_news(cfg_rate_news, prev_rate_news, ai_rate_news=None):
             out[k] = ai[k]
             continue
         try:
-            got = fetch_rate_news_one(q)
+            got = fetch_rate_news_one(q, group=k)
             if got:
                 out[k] = got
                 continue
@@ -437,7 +499,7 @@ def main():
         pool = []
         for grp, q in list(WEEKLY_NEWS_QUERIES.items()) + list(RATE_NEWS_QUERIES.items()):
             try:
-                for c in fetch_news_candidates(q, limit=4):
+                for c in fetch_news_candidates(q, limit=5, group=grp):
                     pool.append({"group": grp, **c})
             except Exception as e:
                 print(f"  [weekly_rss:{grp}] 조회 생략: {e}", flush=True)
