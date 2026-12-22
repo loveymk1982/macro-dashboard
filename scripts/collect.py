@@ -381,7 +381,7 @@ def generate_weekly_ai_brief(api_key, series, plan, pool):
 
 
 def collect_rate_news(cfg_rate_news, prev_rate_news, ai_rate_news=None):
-    """수동 config 우선 → 주간 AI 요약 → 무료 Google News RSS → 이전값 순 폴백."""
+    """주 1회 통일: 수동 config → 이번 주 AI 생성분 → 기존 주간 유지(prev) → 비어 있을 때만 직통 RSS 폴백."""
     out = {}
     manual = cfg_rate_news if isinstance(cfg_rate_news, dict) else {}
     ai = ai_rate_news if isinstance(ai_rate_news, dict) else {}
@@ -393,15 +393,15 @@ def collect_rate_news(cfg_rate_news, prev_rate_news, ai_rate_news=None):
         if ai.get(k):
             out[k] = ai[k]
             continue
+        if prev.get(k):
+            out[k] = prev[k]
+            continue
         try:
             got = fetch_rate_news_one(q, group=k)
             if got:
                 out[k] = got
-                continue
         except Exception as e:
             print(f"  [rate_news:{k}] RSS 조회 생략: {e}", flush=True)
-        if prev.get(k):
-            out[k] = prev[k]
     return out
 
 
