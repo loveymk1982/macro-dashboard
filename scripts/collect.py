@@ -126,10 +126,17 @@ def ecos_usdkrw(key, ecb_latest=None):
 
 DIRECT_RSS_FEEDS = (
     ("연합뉴스", "https://www.yna.co.kr/rss/economy.xml"),
+    ("연합뉴스", "https://www.yna.co.kr/rss/market.xml"),
     ("연합뉴스", "https://www.yna.co.kr/rss/industry.xml"),
     ("한국경제", "https://www.hankyung.com/feed/economy"),
     ("한국경제", "https://www.hankyung.com/feed/finance"),
     ("한국경제", "https://www.hankyung.com/feed/international"),
+    ("뉴시스", "https://www.newsis.com/RSS/economy.xml"),
+    ("뉴시스", "https://www.newsis.com/RSS/industry.xml"),
+    ("파이낸셜뉴스", "https://www.fnnews.com/rss/r20/fn_realnews_economy.xml"),
+    ("파이낸셜뉴스", "https://www.fnnews.com/rss/r20/fn_realnews_industry.xml"),
+    ("조선비즈", "https://biz.chosun.com/arc/outboundfeeds/rss/category/economy/?outputType=xml"),
+    ("머니투데이", "https://rss.mt.co.kr/mt_news.xml"),
 )
 GROUP_KEYWORDS = {
     "macro": ("원/달러", "원·달러", "원달러", "환율", "달러", "연준", "기준금리", "금리", "외환", "물가", "국채"),
@@ -180,8 +187,8 @@ def load_direct_rss_articles():
     return items
 
 
-def fetch_direct_candidates(group, limit=5):
-    """공식 언론사 직통 RSS 기사 중 해당 주제 키워드 매칭 상위 기사 반환."""
+def fetch_direct_candidates(group, limit=6):
+    """공식 언론사 직통 RSS 기사 중 해당 주제 키워드 매칭 상위 기사 반환(언론사 분산 우선)."""
     kws = GROUP_KEYWORDS.get(group) or ()
     if not kws:
         return []
@@ -192,7 +199,15 @@ def fetch_direct_candidates(group, limit=5):
         if hits > 0:
             scored.append((-hits, idx, it))
     scored.sort(key=lambda x: (x[0], x[1]))
-    return [{"title": x[2]["title"], "source": x[2]["source"], "url": x[2]["url"], "pub": x[2]["pub"]} for x in scored[:limit]]
+    picked, rest, used_src = [], [], set()
+    for _, _, it in scored:
+        row = {"title": it["title"], "source": it["source"], "url": it["url"], "pub": it["pub"]}
+        if it["source"] not in used_src:
+            used_src.add(it["source"])
+            picked.append(row)
+        else:
+            rest.append(row)
+    return (picked + rest)[:limit]
 
 
 def fetch_news_candidates(query, limit=4, group=None):
@@ -499,7 +514,7 @@ def main():
         pool = []
         for grp, q in list(WEEKLY_NEWS_QUERIES.items()) + list(RATE_NEWS_QUERIES.items()):
             try:
-                for c in fetch_news_candidates(q, limit=5, group=grp):
+                for c in fetch_news_candidates(q, limit=6, group=grp):
                     pool.append({"group": grp, **c})
             except Exception as e:
                 print(f"  [weekly_rss:{grp}] 조회 생략: {e}", flush=True)
